@@ -1,0 +1,658 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'yvv6056vv@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function getUserDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    function hasActiveAdvertiserSub() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getUserDoc(request.auth.uid).isSuspended == false
+        && getUserDoc(request.auth.uid).advertiserSubStatus == 'active'
+        && getUserDoc(request.auth.uid).advertiserSubEnd is timestamp
+        && getUserDoc(request.auth.uid).advertiserSubEnd > request.time;
+    }
+
+    function hasActivePremiumSub() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getUserDoc(request.auth.uid).isSuspended == false
+        && getUserDoc(request.auth.uid).premiumSubStatus == 'active'
+        && getUserDoc(request.auth.uid).premiumSubEnd is timestamp
+        && getUserDoc(request.auth.uid).premiumSubEnd > request.time;
+    }
+
+    function isOptionalTimestamp(val) {
+      return val == null || val is timestamp;
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'email', 'phone', 'accountType',
+          'isVerifiedAdvertiser', 'isSuspended',
+          'advertiserSubStatus', 'advertiserSubStart', 'advertiserSubEnd',
+          'premiumSubStatus', 'premiumSubStart', 'premiumSubEnd',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'fullName', 'email', 'phone', 'accountType',
+          'isVerifiedAdvertiser', 'isSuspended',
+          'advertiserSubStatus', 'advertiserSubStart', 'advertiserSubEnd',
+          'premiumSubStatus', 'premiumSubStart', 'premiumSubEnd',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.phone is string && data.phone.size() <= 30
+        && data.accountType in ['visitor', 'advertiser_owner', 'advertiser_agent', 'advertiser_office', 'premium']
+        && data.isVerifiedAdvertiser is bool
+        && data.isSuspended is bool
+        && data.advertiserSubStatus in ['none', 'active', 'expired', 'suspended']
+        && isOptionalTimestamp(data.advertiserSubStart)
+        && isOptionalTimestamp(data.advertiserSubEnd)
+        && data.premiumSubStatus in ['none', 'active', 'expired', 'suspended']
+        && isOptionalTimestamp(data.premiumSubStart)
+        && isOptionalTimestamp(data.premiumSubEnd)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'fullName', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProperty(data) {
+      return data.keys().hasAll([
+          'ownerId', 'advertiserName', 'advertiserType', 'advertiserVerified',
+          'title', 'propertyType', 'transactionType',
+          'priceYemeniRial', 'isNegotiable', 'areaSqm', 'rooms', 'bathrooms',
+          'description', 'governorate', 'district', 'neighborhood', 'street', 'locationNotes',
+          'images', 'coverImage', 'status', 'isFeatured', 'viewsCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'advertiserName', 'advertiserType', 'advertiserVerified',
+          'title', 'propertyType', 'transactionType',
+          'priceYemeniRial', 'isNegotiable', 'areaSqm', 'rooms', 'bathrooms',
+          'description', 'governorate', 'district', 'neighborhood', 'street', 'locationNotes',
+          'images', 'coverImage', 'status', 'isFeatured', 'viewsCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.advertiserName is string && data.advertiserName.size() >= 2 && data.advertiserName.size() <= 120
+        && data.advertiserType in ['owner', 'agent', 'office']
+        && data.advertiserVerified is bool
+        && data.title is string && data.title.size() >= 5 && data.title.size() <= 160
+        && data.propertyType in [
+          'house', 'villa', 'apartment', 'land', 'residential_plan',
+          'shop', 'office', 'warehouse', 'investment', 'commercial_other'
+        ]
+        && data.transactionType in ['sale', 'rent']
+        && data.priceYemeniRial is number && data.priceYemeniRial > 0 && data.priceYemeniRial <= 100000000000
+        && data.isNegotiable is bool
+        && data.areaSqm is number && data.areaSqm > 0 && data.areaSqm <= 10000000
+        && data.rooms is number && data.rooms >= 0 && data.rooms <= 100
+        && data.bathrooms is number && data.bathrooms >= 0 && data.bathrooms <= 100
+        && data.description is string && data.description.size() >= 15 && data.description.size() <= 4000
+        && data.governorate is string && data.governorate.size() >= 2 && data.governorate.size() <= 80
+        && data.district is string && data.district.size() >= 2 && data.district.size() <= 80
+        && data.neighborhood is string && data.neighborhood.size() >= 2 && data.neighborhood.size() <= 100
+        && data.street is string && data.street.size() <= 120
+        && data.locationNotes is string && data.locationNotes.size() <= 400
+        && data.images is list && data.images.size() >= 1 && data.images.size() <= 15
+        && data.images[0] is string && data.images[0].size() <= 1200
+        && data.coverImage is string && data.coverImage.size() <= 1200
+        && data.status in ['available', 'rented', 'sold', 'hidden_by_admin', 'suspended_by_admin', 'subscription_expired']
+        && data.isFeatured is bool
+        && data.viewsCount is number && data.viewsCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPropertyContact(data) {
+      return data.keys().hasAll(['ownerId', 'phone', 'whatsapp', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'phone', 'whatsapp', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30
+        && data.whatsapp is string && data.whatsapp.size() <= 30
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'userEmail', 'planType', 'amountYemeniRial',
+          'durationDays', 'status', 'startDate', 'endDate', 'paymentMethodNote',
+          'activatedByAdminId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'userEmail', 'planType', 'amountYemeniRial',
+          'durationDays', 'status', 'startDate', 'endDate', 'paymentMethodNote',
+          'activatedByAdminId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 2 && data.userName.size() <= 120
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 150
+        && data.planType in ['advertiser', 'premium']
+        && data.amountYemeniRial is number && data.amountYemeniRial >= 0 && data.amountYemeniRial <= 100000000
+        && data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 3650
+        && data.status in ['active', 'expired', 'suspended']
+        && data.startDate is timestamp
+        && data.endDate is timestamp
+        && data.paymentMethodNote is string && data.paymentMethodNote.size() <= 300
+        && isValidId(data.activatedByAdminId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'message', 'type', 'isRead', 'link', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'title', 'message', 'type', 'isRead', 'link', 'createdAt'])
+        && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 800
+        && data.type in ['subscription_activated', 'subscription_expired', 'subscription_suspended', 'property_alert', 'admin_notice']
+        && data.isRead is bool
+        && data.link is string && data.link.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll([
+          'propertyId', 'propertyTitle', 'reporterId', 'reporterName',
+          'reason', 'details', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'propertyId', 'propertyTitle', 'reporterId', 'reporterName',
+          'reason', 'details', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.propertyId)
+        && data.propertyTitle is string && data.propertyTitle.size() >= 2 && data.propertyTitle.size() <= 160
+        && isValidId(data.reporterId)
+        && data.reporterName is string && data.reporterName.size() >= 2 && data.reporterName.size() <= 120
+        && data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 120
+        && data.details is string && data.details.size() >= 5 && data.details.size() <= 1200
+        && data.status in ['pending', 'reviewed', 'action_taken', 'dismissed']
+        && data.adminNote is string && data.adminNote.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll([
+          'adminWhatsapp', 'advertiserPriceYemeniRial', 'premiumPriceYemeniRial',
+          'subscriptionDurationDays', 'siteName', 'siteTagline', 'contactEmail',
+          'governorates', 'enabledPropertyTypes', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'adminWhatsapp', 'advertiserPriceYemeniRial', 'premiumPriceYemeniRial',
+          'subscriptionDurationDays', 'siteName', 'siteTagline', 'contactEmail',
+          'governorates', 'enabledPropertyTypes', 'updatedAt'
+        ])
+        && data.adminWhatsapp is string && data.adminWhatsapp.size() <= 30
+        && data.advertiserPriceYemeniRial is number && data.advertiserPriceYemeniRial >= 0 && data.advertiserPriceYemeniRial <= 100000000
+        && data.premiumPriceYemeniRial is number && data.premiumPriceYemeniRial >= 0 && data.premiumPriceYemeniRial <= 100000000
+        && data.subscriptionDurationDays is number && data.subscriptionDurationDays >= 1 && data.subscriptionDurationDays <= 365
+        && data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 100
+        && data.siteTagline is string && data.siteTagline.size() <= 300
+        && data.contactEmail is string && data.contactEmail.size() <= 150
+        && data.governorates is list && data.governorates.size() <= 30
+        && (data.governorates.size() == 0 || data.governorates[0] is map)
+        && data.enabledPropertyTypes is list && data.enabledPropertyTypes.size() <= 20
+        && (data.enabledPropertyTypes.size() == 0 || (data.enabledPropertyTypes[0] is string && data.enabledPropertyTypes[0].size() <= 40))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminLog(data) {
+      return data.keys().hasAll(['adminId', 'adminEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['adminId', 'adminEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && isValidId(data.adminId)
+        && data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 150
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 100
+        && data.targetType in ['user', 'property', 'subscription', 'report', 'settings']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFavorite(data) {
+      return data.keys().hasAll(['propertyId', 'title', 'priceYemeniRial', 'coverImage', 'district', 'neighborhood', 'transactionType', 'propertyType', 'createdAt'])
+        && data.keys().hasOnly(['propertyId', 'title', 'priceYemeniRial', 'coverImage', 'district', 'neighborhood', 'transactionType', 'propertyType', 'createdAt'])
+        && isValidId(data.propertyId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.priceYemeniRial is number && data.priceYemeniRial > 0
+        && data.coverImage is string && data.coverImage.size() <= 1200
+        && data.district is string && data.district.size() <= 80
+        && data.neighborhood is string && data.neighborhood.size() <= 100
+        && data.transactionType in ['sale', 'rent']
+        && data.propertyType is string && data.propertyType.size() >= 2 && data.propertyType.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedSearch(data) {
+      return data.keys().hasAll(['label', 'transactionType', 'propertyType', 'governorate', 'district', 'neighborhood', 'alertsEnabled', 'createdAt'])
+        && data.keys().hasOnly(['label', 'transactionType', 'propertyType', 'governorate', 'district', 'neighborhood', 'alertsEnabled', 'createdAt'])
+        && data.label is string && data.label.size() >= 2 && data.label.size() <= 120
+        && data.transactionType is string && data.transactionType.size() <= 20
+        && data.propertyType is string && data.propertyType.size() <= 40
+        && data.governorate is string && data.governorate.size() <= 80
+        && data.district is string && data.district.size() <= 80
+        && data.neighborhood is string && data.neighborhood.size() <= 100
+        && data.alertsEnabled is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidViewHistory(data) {
+      return data.keys().hasAll(['propertyId', 'title', 'priceYemeniRial', 'coverImage', 'district', 'neighborhood', 'transactionType', 'viewedAt'])
+        && data.keys().hasOnly(['propertyId', 'title', 'priceYemeniRial', 'coverImage', 'district', 'neighborhood', 'transactionType', 'viewedAt'])
+        && isValidId(data.propertyId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.priceYemeniRial is number && data.priceYemeniRial > 0
+        && data.coverImage is string && data.coverImage.size() <= 1200
+        && data.district is string && data.district.size() <= 80
+        && data.neighborhood is string && data.neighborhood.size() <= 100
+        && data.transactionType in ['sale', 'rent']
+        && data.viewedAt is timestamp;
+    }
+
+    // =========================================================================
+    // 1. Users Collection (Isolated PII & Entitlements)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      // Self-registration strictly locked to non-privileged default state
+      allow create: if isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().isVerifiedAdvertiser == false
+            && incoming().isSuspended == false
+            && incoming().advertiserSubStatus == 'none'
+            && incoming().advertiserSubStart == null
+            && incoming().advertiserSubEnd == null
+            && incoming().premiumSubStatus == 'none'
+            && incoming().premiumSubStart == null
+            && incoming().premiumSubEnd == null
+          )
+        );
+
+      // Action-Based Updates: Users can only update basic profile fields; Admins control subscriptions & status
+      allow update: if isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && existing().isSuspended == false
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'accountType', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // User Subcollections (Master Gate: Parent user document must exist and belong to owner)
+      match /favorites/{propertyId} {
+        allow get: if isValidId(userId) && isValidId(propertyId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(propertyId)
+          && isOwner(userId)
+          && isValidFavorite(incoming())
+          && incoming().propertyId == propertyId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && exists(/databases/$(database)/documents/properties/$(propertyId));
+        allow delete: if isValidId(userId) && isValidId(propertyId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /savedSearches/{searchId} {
+        allow get: if isValidId(userId) && isValidId(searchId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(searchId)
+          && isOwner(userId)
+          && isValidSavedSearch(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(searchId)
+          && isOwner(userId)
+          && isValidSavedSearch(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'alertsEnabled']);
+        allow delete: if isValidId(userId) && isValidId(searchId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /viewHistory/{propertyId} {
+        allow get: if isValidId(userId) && isValidId(propertyId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(propertyId)
+          && isOwner(userId)
+          && isValidViewHistory(incoming())
+          && incoming().propertyId == propertyId
+          && incoming().viewedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && exists(/databases/$(database)/documents/properties/$(propertyId));
+        allow update: if isValidId(userId) && isValidId(propertyId)
+          && isOwner(userId)
+          && isValidViewHistory(incoming())
+          && incoming().propertyId == existing().propertyId
+          && incoming().viewedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['viewedAt', 'title', 'priceYemeniRial', 'coverImage']);
+        allow delete: if isValidId(userId) && isValidId(propertyId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // =========================================================================
+    // 2. Admins Registry
+    // =========================================================================
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdminRecord(incoming())
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdminRecord(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // =========================================================================
+    // 3. Properties Collection (Public Listings - ZERO Phone PII)
+    // =========================================================================
+    match /properties/{propertyId} {
+      // Public can only view published statuses; owners see their own; admins see all
+      allow get: if isValidId(propertyId) && (
+        existing().status in ['available', 'rented', 'sold'] ||
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow list: if (
+        existing().status in ['available', 'rented', 'sold'] ||
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        isAdmin()
+      );
+
+      // Instant publishing ONLY for active non-suspended Advertiser subscribers (or Admin)
+      allow create: if isValidId(propertyId)
+        && isVerifiedUser()
+        && isValidProperty(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().viewsCount == 0
+        && (
+          isAdmin() || (
+            incoming().ownerId == request.auth.uid
+            && incoming().status == 'available'
+            && incoming().isFeatured == false
+            && hasActiveAdvertiserSub()
+            && incoming().advertiserVerified == getUserDoc(request.auth.uid).isVerifiedAdvertiser
+          )
+        );
+
+      // Action-Based Updates: Admin moderation vs Owner editing vs Verified View Counter Increment
+      allow update: if isValidId(propertyId)
+        && isValidProperty(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action 1: Admin Moderation
+          (isAdmin() && incoming().updatedAt == request.time) ||
+
+          // Action 2: Owner Edit (blocked if hidden/suspended by admin, requires active subscription)
+          (
+            isVerifiedUser()
+            && existing().ownerId == request.auth.uid
+            && existing().status in ['available', 'rented', 'sold']
+            && incoming().status in ['available', 'rented', 'sold']
+            && incoming().isFeatured == existing().isFeatured
+            && incoming().advertiserVerified == existing().advertiserVerified
+            && incoming().viewsCount == existing().viewsCount
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'advertiserName', 'advertiserType', 'title', 'propertyType', 'transactionType',
+              'priceYemeniRial', 'isNegotiable', 'areaSqm', 'rooms', 'bathrooms',
+              'description', 'governorate', 'district', 'neighborhood', 'street', 'locationNotes',
+              'images', 'coverImage', 'status', 'updatedAt'
+            ])
+            && hasActiveAdvertiserSub()
+          ) ||
+
+          // Action 3: Verified User View Counter Increment (+1 only)
+          (
+            isVerifiedUser()
+            && existing().status in ['available', 'rented', 'sold']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount'])
+            && incoming().viewsCount == existing().viewsCount + 1
+          )
+        );
+
+      allow delete: if isValidId(propertyId) && isVerifiedUser() && (
+        isAdmin() || existing().ownerId == request.auth.uid
+      );
+
+      // -----------------------------------------------------------------------
+      // Protected Advertiser Phone Number (Split Collection - Hardened Gate)
+      // Strictly unreadable by free visitors or expired premium users!
+      // -----------------------------------------------------------------------
+      match /contact/info {
+        allow get: if isValidId(propertyId) && isSignedIn() && (
+          existing().ownerId == request.auth.uid ||
+          isAdmin() ||
+          hasActivePremiumSub()
+        );
+        allow list: if false;
+
+        allow create: if isValidId(propertyId)
+          && isVerifiedUser()
+          && isValidPropertyContact(incoming())
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/properties/$(propertyId))
+          && (
+            isAdmin() || (
+              incoming().ownerId == request.auth.uid
+              && hasActiveAdvertiserSub()
+            )
+          );
+
+        allow update: if isValidId(propertyId)
+          && isVerifiedUser()
+          && isValidPropertyContact(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              existing().ownerId == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'whatsapp', 'updatedAt'])
+              && hasActiveAdvertiserSub()
+            )
+          );
+
+        allow delete: if isValidId(propertyId) && isVerifiedUser() && (
+          isAdmin() || existing().ownerId == request.auth.uid
+        );
+      }
+    }
+
+    // =========================================================================
+    // 4. Subscriptions Ledger (Admin-Managed Only)
+    // =========================================================================
+    match /subscriptions/{subscriptionId} {
+      allow get: if isValidId(subscriptionId) && isSignedIn() && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isValidId(subscriptionId)
+        && isAdmin()
+        && isValidSubscription(incoming())
+        && incoming().activatedByAdminId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(incoming().userId));
+
+      allow update: if isValidId(subscriptionId)
+        && isAdmin()
+        && isValidSubscription(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(subscriptionId) && isAdmin();
+    }
+
+    // =========================================================================
+    // 5. In-App Notifications
+    // =========================================================================
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isValidId(notificationId)
+        && isAdmin()
+        && isValidNotification(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(incoming().userId));
+
+      allow update: if isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() || (
+            isSignedIn()
+            && existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
+          )
+        );
+
+      allow delete: if isValidId(notificationId) && (
+        isAdmin() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
+    }
+
+    // =========================================================================
+    // 6. Violation Reports
+    // =========================================================================
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (
+        existing().reporterId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().reporterId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && isValidReport(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/properties/$(incoming().propertyId));
+
+      allow update: if isValidId(reportId)
+        && isAdmin()
+        && isValidReport(incoming())
+        && incoming().reporterId == existing().reporterId
+        && incoming().propertyId == existing().propertyId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // =========================================================================
+    // 7. Global Platform Settings (Public Read, Admin-Only Write)
+    // =========================================================================
+    match /settings/platform {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && isValidPlatformSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 8. Admin Audit Logs (Immutable, Admin-Only)
+    // =========================================================================
+    match /admin_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isAdmin()
+        && isValidAdminLog(incoming())
+        && incoming().adminId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

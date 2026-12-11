@@ -1,0 +1,374 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private user account profile and subscription entitlement state (isolated PII).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 150 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "accountType": {
+          "type": "string",
+          "enum": ["visitor", "advertiser_owner", "advertiser_agent", "advertiser_office", "premium"]
+        },
+        "isVerifiedAdvertiser": { "type": "boolean" },
+        "isSuspended": { "type": "boolean" },
+        "advertiserSubStatus": { "type": "string", "enum": ["none", "active", "expired", "suspended"] },
+        "advertiserSubStart": { "type": "string", "format": "date-time" },
+        "advertiserSubEnd": { "type": "string", "format": "date-time" },
+        "premiumSubStatus": { "type": "string", "enum": ["none", "active", "expired", "suspended"] },
+        "premiumSubStart": { "type": "string", "format": "date-time" },
+        "premiumSubEnd": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "phone",
+        "accountType",
+        "isVerifiedAdvertiser",
+        "isSuspended",
+        "advertiserSubStatus",
+        "premiumSubStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized platform administrator record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 150 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "createdAt"]
+    },
+    "Property": {
+      "title": "Property",
+      "description": "Public real estate listing document (strictly excludes protected advertiser phone numbers).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "advertiserName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "advertiserType": { "type": "string", "enum": ["owner", "agent", "office"] },
+        "advertiserVerified": { "type": "boolean" },
+        "title": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "propertyType": {
+          "type": "string",
+          "enum": [
+            "house",
+            "villa",
+            "apartment",
+            "land",
+            "residential_plan",
+            "shop",
+            "office",
+            "warehouse",
+            "investment",
+            "commercial_other"
+          ]
+        },
+        "transactionType": { "type": "string", "enum": ["sale", "rent"] },
+        "priceYemeniRial": { "type": "number" },
+        "isNegotiable": { "type": "boolean" },
+        "areaSqm": { "type": "number" },
+        "rooms": { "type": "number" },
+        "bathrooms": { "type": "number" },
+        "description": { "type": "string", "minLength": 15, "maxLength": 4000 },
+        "governorate": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "neighborhood": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "street": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "locationNotes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "images": { "type": "array" },
+        "coverImage": { "type": "string", "minLength": 0, "maxLength": 1200 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "available",
+            "rented",
+            "sold",
+            "hidden_by_admin",
+            "suspended_by_admin",
+            "subscription_expired"
+          ]
+        },
+        "isFeatured": { "type": "boolean" },
+        "viewsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "advertiserName",
+        "advertiserType",
+        "advertiserVerified",
+        "title",
+        "propertyType",
+        "transactionType",
+        "priceYemeniRial",
+        "isNegotiable",
+        "areaSqm",
+        "rooms",
+        "bathrooms",
+        "description",
+        "governorate",
+        "district",
+        "neighborhood",
+        "street",
+        "locationNotes",
+        "images",
+        "coverImage",
+        "status",
+        "isFeatured",
+        "viewsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PropertyContact": {
+      "title": "PropertyContact",
+      "description": "Protected advertiser contact details isolated from public listings; readable only by active premium subscribers, property owner, or admin.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "whatsapp": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "phone", "whatsapp", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Manual subscription activation and renewal ledger managed exclusively by administrators.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "userEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 150 },
+        "planType": { "type": "string", "enum": ["advertiser", "premium"] },
+        "amountYemeniRial": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "expired", "suspended"] },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "paymentMethodNote": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "activatedByAdminId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "userEmail",
+        "planType",
+        "amountYemeniRial",
+        "durationDays",
+        "status",
+        "startDate",
+        "endDate",
+        "paymentMethodNote",
+        "activatedByAdminId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification for subscription activations, expirations, and alerts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 800 },
+        "type": {
+          "type": "string",
+          "enum": ["subscription_activated", "subscription_expired", "subscription_suspended", "property_alert", "admin_notice"]
+        },
+        "isRead": { "type": "boolean" },
+        "link": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "type", "isRead", "link", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "User-submitted report on a potentially violating property listing.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyTitle": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "details": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["pending", "reviewed", "action_taken", "dismissed"] },
+        "adminNote": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "propertyId",
+        "propertyTitle",
+        "reporterId",
+        "reporterName",
+        "reason",
+        "details",
+        "status",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Global platform configuration including admin WhatsApp number, pricing, and geographic regions.",
+      "type": "object",
+      "properties": {
+        "adminWhatsapp": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "advertiserPriceYemeniRial": { "type": "number" },
+        "premiumPriceYemeniRial": { "type": "number" },
+        "subscriptionDurationDays": { "type": "number" },
+        "siteName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "siteTagline": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "contactEmail": { "type": "string", "minLength": 0, "maxLength": 150 },
+        "governorates": { "type": "array" },
+        "enabledPropertyTypes": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "adminWhatsapp",
+        "advertiserPriceYemeniRial",
+        "premiumPriceYemeniRial",
+        "subscriptionDurationDays",
+        "siteName",
+        "siteTagline",
+        "contactEmail",
+        "governorates",
+        "enabledPropertyTypes",
+        "updatedAt"
+      ]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable audit log of sensitive administrative actions.",
+      "type": "object",
+      "properties": {
+        "adminId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminEmail": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "targetType": { "type": "string", "enum": ["user", "property", "subscription", "report", "settings"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminId", "adminEmail", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "UserFavorite": {
+      "title": "UserFavorite",
+      "description": "Property bookmarked by a registered/premium user.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "priceYemeniRial": { "type": "number" },
+        "coverImage": { "type": "string", "minLength": 0, "maxLength": 1200 },
+        "district": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "neighborhood": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "transactionType": { "type": "string", "enum": ["sale", "rent"] },
+        "propertyType": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["propertyId", "title", "priceYemeniRial", "coverImage", "district", "neighborhood", "transactionType", "propertyType", "createdAt"]
+    },
+    "SavedSearch": {
+      "title": "SavedSearch",
+      "description": "Saved search criteria and alert preferences for premium users.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "transactionType": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "propertyType": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "governorate": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "neighborhood": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "alertsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["label", "transactionType", "propertyType", "governorate", "district", "neighborhood", "alertsEnabled", "createdAt"]
+    },
+    "ViewHistoryItem": {
+      "title": "ViewHistoryItem",
+      "description": "Record of a property recently viewed by the user.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "priceYemeniRial": { "type": "number" },
+        "coverImage": { "type": "string", "minLength": 0, "maxLength": 1200 },
+        "district": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "neighborhood": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "transactionType": { "type": "string", "enum": ["sale", "rent"] },
+        "viewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["propertyId", "title", "priceYemeniRial", "coverImage", "district", "neighborhood", "transactionType", "viewedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user account documents and admin-controlled subscription state."
+    },
+    "/users/{userId}/favorites/{propertyId}": {
+      "schema": { "$ref": "#/entities/UserFavorite" },
+      "description": "User's favorite properties subcollection."
+    },
+    "/users/{userId}/savedSearches/{searchId}": {
+      "schema": { "$ref": "#/entities/SavedSearch" },
+      "description": "User's saved searches and alert preferences."
+    },
+    "/users/{userId}/viewHistory/{propertyId}": {
+      "schema": { "$ref": "#/entities/ViewHistoryItem" },
+      "description": "User's recently viewed properties."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authoritative admin registry."
+    },
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/Property" },
+      "description": "Public real estate listings (no phone PII)."
+    },
+    "/properties/{propertyId}/contact/info": {
+      "schema": { "$ref": "#/entities/PropertyContact" },
+      "description": "Protected advertiser contact details strictly gated by active premium subscription."
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "Manual subscription activation and renewal records."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User in-app notifications."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Property violation reports submitted by users."
+    },
+    "/settings/platform": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Global platform settings editable only by admins."
+    },
+    "/admin_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Immutable administrative audit logs."
+    }
+  }
+}

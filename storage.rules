@@ -1,0 +1,44 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny everything
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidImageUpload() {
+      return request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('^image/(jpeg|jpg|png|webp)$');
+    }
+
+    // Published property images organized by userId / propertyId / fileName
+    // Public read is allowed ONLY for published images stored in /properties/{userId}/{propertyId}/...
+    // Draft images live under /drafts/{userId}/... and are strictly private to the owner.
+    match /properties/{userId}/{propertyId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidImageUpload();
+      allow delete: if isSignedIn()
+        && (
+          request.auth.uid == userId ||
+          request.auth.token.email == 'yvv6056vv@gmail.com'
+        );
+    }
+
+    // Private temporary drafts (never publicly accessible)
+    match /drafts/{userId}/{draftId}/{fileName} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow create, update: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidImageUpload();
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+  }
+}

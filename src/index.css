@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Amiri", Georgia, serif;
+  --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-emerald-deep: #0D281D;
+  --color-emerald-rich: #143B2B;
+  --color-emerald-soft: #1F4E3A;
+  --color-gold-calm: #B89352;
+  --color-gold-bright: #C9A86A;
+  --color-gold-pale: #F2E8D5;
+  --color-ivory: #FAF8F3;
+  --color-ivory-surface: #F3EFE6;
+  --color-charcoal: #1E2220;
+  --color-charcoal-muted: #555D58;
+  --color-hairline: #E4DFD4;
+}
+
+@layer base {
+  html {
+    direction: rtl;
+    font-family: var(--font-sans);
+    background-color: #FAF8F3;
+    color: #1E2220;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: #B89352;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

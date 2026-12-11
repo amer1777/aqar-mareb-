@@ -1,11 +1,53 @@
-<div align="center">
+# عقار مأرب – Aqar Mareb
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+منصة عقارية إلكترونية متكاملة باللغة العربية (RTL) تبدأ في محافظة مأرب باليمن مع قابلية التوسع إلى الجوف وشبوة وبقية المحافظات، تعمل بنظام اشتراكات مباشر بدون عمولة بيع أو إيجار.
 
-  <h1>Built with AI Studio</h2>
+## المزايا والأنظمة المنفذة
+- **واجهة عربية فاخرة (RTL)**: هوية بصرية مخصصة (أخضر داكن عميق، ذهبي هادئ، أبيض عاجي، رمادي فحمي) ومتجاوبة بالكامل.
+- **حماية أرقام الهواتف على مستوى قاعدة البيانات**: يتم عزل أرقام هواتف المعلنين في مسار منفصل (`/properties/{propertyId}/contact/info`) وتمنع قواعد أمان `firestore.rules` قراءتها إلا من قِبل المستخدم المميز ذي الاشتراك الفعال (أو مالك الإعلان أو المدير).
+- **نظام الاشتراكات اليدوي عبر واتساب الإدارة**: بدون بوابات دفع أو أرقام بنكية داخل الموقع؛ يختار المستخدم الباقة ويتواصل عبر واتساب الإدارة القابل للتعديل من لوحة التحكم، ثم يفعّل المدير الاشتراك يدوياً لمدة 30 يوماً مع انتهاء تلقائي على مستوى الخادم (`request.time`).
+- **النشر الفوري للمعلنين المفعّلين**: ينشر المعلن عقاره مع حتى 15 صورة مضغوطة تلقائياً عبر Firebase Storage ليظهر فوراً للزوار، مع صلاحيات الرقابة والإخفاء والإيقاف للمدير.
+- **بحث وتصفية نصية بدون خرائط**: حسب المحافظة والمدينة/المديرية والحي والشارع والسعر والمساحة والغرف والترتيب، مع بنية جاهزة لإضافة الخرائط مستقبلاً.
+- **لوحات تحكم كاملة**: لوحة المعلن، لوحة المستخدم المميز (المفضلة، البحث المحفوظ، سجل المشاهدات، الإشعارات)، ولوحة الإدارة الشاملة مع سجل تدقيق غير قابل للتعديل.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## الإعدادات والتشغيل والنشر (GitHub + Firebase Hosting)
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+### 1. التشغيل المحلي
+```bash
+npm install
+npm run dev
+```
 
-</div>
+### 2. خطوات تفعيل الخدمات في Firebase Console
+تم ربط قاعدة بيانات Firestore ونشر قواعد `firestore.rules` على مشروع Firebase المهيأ في `firebase-applet-config.json`. لإكمال جميع المزايا على الإنتاج يُرجى التأكد من الخطوات التالية في [Firebase Console](https://console.firebase.google.com):
+
+1. **تفعيل Firebase Storage**:
+   - افتح **Build → Storage** واضغط **Get Started**.
+   - انشر قواعد التخزين من الملف الجاهز `storage.rules` عبر Firebase CLI:
+     ```bash
+     firebase deploy --only storage
+     ```
+2. **تفعيل تسجيل الدخول بالبريد الإلكتروني وكلمة المرور (اختياري بجانب Google)**:
+   - تسجيل الدخول عبر **Google** مفعّل وجاهز للعمل فوراً.
+   - لتفعيل البريد الإلكتروني وكلمة المرور أيضاً: افتح **Build → Authentication → Sign-in method** وفعّل **Email/Password**.
+3. **ضبط رقم واتساب الإدارة من داخل الموقع**:
+   - سجّل الدخول بحساب المدير (`yvv6056vv@gmail.com`) عبر Google.
+   - افتح **لوحة الإدارة → إعدادات المنصة** وأدخل رقم واتساب الإدارة الحقيقي (مع مفتاح الدولة مثل `96777XXXXXXX`) واضغط حفظ.
+
+### 3. الرفع إلى مستودع GitHub (`aqar-mareb`) والنشر على Firebase Hosting
+```bash
+git init
+git add .
+git commit -m "Initial release of Aqar Mareb real estate platform"
+git branch -M main
+git remote add origin https://github.com/<YOUR_USERNAME>/aqar-mareb.git
+git push -u origin main
+
+# البناء والنشر على Firebase Hosting
+npm run build
+npx firebase-tools login
+npx firebase-tools use --add
+npx firebase-tools deploy --only hosting,firestore:rules,storage
+```
+
+> **ملاحظة أمنية**: يُنصح دائماً بمراجعة قواعد `firestore.rules` و`storage.rules` واختبارها عبر Firebase Emulator قبل الإطلاق التجاري الواسع.

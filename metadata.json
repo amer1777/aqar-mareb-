@@ -1,0 +1,6 @@
+{
+  "name": "عقار مأرب – Aqar Mareb",
+  "description": "منصة عقار مأرب العقارية الفاخرة لبيع وإيجار المنازل والفلل والشقق والأراضي والعقارات التجارية في محافظة مأرب واليمن بالتواصل المباشر دون عمولة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
