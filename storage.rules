@@ -2,43 +2,74 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Default deny everything
+
+    // الحظر الافتراضي الشامل: منع أي قراءة أو كتابة غير مصرح بها
     match /{allPaths=**} {
       allow read, write: if false;
     }
 
+    // التحقق من تسجيل الدخول وتأكيد البريد الإلكتروني
     function isSignedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null
+        && request.auth.token.email_verified == true;
     }
 
-    function isValidImageUpload() {
-      return request.resource.size > 0
-        && request.resource.size <= 5 * 1024 * 1024
-        && request.resource.contentType.matches('^image/(jpeg|jpg|png|webp)$');
+    // التحقق من أن المستخدم هو مالك المسار
+    function isOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId;
     }
 
-    // Published property images organized by userId / propertyId / fileName
-    // Public read is allowed ONLY for published images stored in /properties/{userId}/{propertyId}/...
-    // Draft images live under /drafts/{userId}/... and are strictly private to the owner.
-    match /properties/{userId}/{propertyId}/{fileName} {
-      allow read: if true;
-      allow create, update: if isSignedIn()
-        && request.auth.uid == userId
-        && isValidImageUpload();
-      allow delete: if isSignedIn()
+    // التحقق من صلاحية الإدارة
+    function isAdmin() {
+      return isSignedIn()
         && (
-          request.auth.uid == userId ||
-          request.auth.token.email == 'yvv6056vv@gmail.com'
+          request.auth.token.email == 'yvv6056vv@gmail.com' ||
+          request.auth.token.admin == true
         );
     }
 
-    // Private temporary drafts (never publicly accessible)
-    match /drafts/{userId}/{draftId}/{fileName} {
-      allow read: if isSignedIn() && request.auth.uid == userId;
-      allow create, update: if isSignedIn()
-        && request.auth.uid == userId
+    // التحقق من صحة اسم وامتداد ملف الصورة
+    function isValidImageFileName(fileName) {
+      return fileName.size() >= 5
+        && fileName.size() <= 160
+        && fileName.matches('^[a-zA-Z0-9._\\-]+\\.(jpg|jpeg|png|webp)$');
+    }
+
+    // التحقق من نوع الصورة (JPG / PNG / WebP) والحجم الأقصى (5MB)
+    function isValidImageUpload() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType != null
+        && request.resource.contentType.matches('^image/(jpeg|jpg|png|webp)$');
+    }
+
+    // مسار صور العقارات المستخدم فعلياً في الكود:
+    // properties/{userId}/{propertyId}/{fileName}
+    match /properties/{userId}/{propertyId}/{fileName} {
+      // السماح للزوار بمشاهدة صور الإعلانات عبر رابطها المباشر دون السماح باستعراض جميع الملفات
+      allow get: if true;
+      allow list: if isOwner(userId) || isAdmin();
+
+      // السماح بالرفع أو الاستبدال لمالك العقار فقط (أو الإدارة) مع تطبيق شروط الصيغة والحجم
+      allow create, update: if (isOwner(userId) || isAdmin())
+        && isValidImageFileName(fileName)
         && isValidImageUpload();
-      allow delete: if isSignedIn() && request.auth.uid == userId;
+
+      // السماح بالحذف لمالك الصور أو الإدارة فقط (منع حذف صور الآخرين)
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // مسار المسودات الخاصة (محمي بالكامل ولا يظهر للعامة)
+    match /drafts/{userId}/{draftId}/{fileName} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      allow create, update: if (isOwner(userId) || isAdmin())
+        && isValidImageFileName(fileName)
+        && isValidImageUpload();
+
+      allow delete: if isOwner(userId) || isAdmin();
     }
   }
 }

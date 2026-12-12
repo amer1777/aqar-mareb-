@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard/
+Disallow: /auth
+Disallow: /profile
+
+Sitemap: https://aqar-mareb.ai.studio/sitemap.xml
